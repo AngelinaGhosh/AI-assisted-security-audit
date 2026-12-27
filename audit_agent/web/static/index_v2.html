@@ -170,8 +170,10 @@
   <div class="controls">
     <input id="target" type="text" value="demo" aria-label="What to scan" placeholder="demo, a folder path, or https://github.com/user/repo">
     <select id="rules" aria-label="Rule set">
-      <option value="demo">Demo rules (offline)</option>
+      <option value="smart">Rules: automatic (recommended)</option>
       <option value="auto">Semgrep community rules</option>
+      <option value="baseline">ThreatFlow baseline rules (offline)</option>
+      <option value="demo">Demo rules (demo app only)</option>
     </select>
     <label class="check"><input id="secrets" type="checkbox" checked> Secrets</label>
     <label class="check"><input id="deps" type="checkbox" checked> Dependencies</label>
@@ -202,11 +204,12 @@
       <div class="prio-counts" id="prioCounts" hidden></div>
     </div>
     <div class="dropped">
-      <span><b id="exactCount">0</b> exact repeats</span>
+      <span><b id="exactCount">0</b> duplicates removed by rules</span>
       <span><b id="aiDupCount">0</b> duplicates found by AI</span>
       <span><b id="fpCount">0</b> false positives</span>
       <span><b id="pendingCount">0</b> waiting for review</span>
       <span><b id="fixCount">0</b> AI response problems fixed</span>
+      <span><b id="memCount">0</b> verdicts from memory</span>
     </div>
     <div class="meter" id="meter" aria-label="One block per raw finding"></div>
     <div class="legend">
@@ -269,7 +272,7 @@ async function loadConfig(warn) {
     };
     mark("OSV-Scanner", c.tools.osv_scanner, "not installed, using pip-audit (Python only)");
     mark("Gitleaks", c.tools.gitleaks, "not installed, secrets skipped");
-    if (warn && !c.has_api_key) showError("No GROQ_API_KEY found in .env. Live scans won't work, but Replay will if a run was recorded.");
+    if (warn && !c.has_api_key) showError((c.key_problem || "No API key found in .env.") + " Live scans won't work, but Replay will if a run was recorded.");
   } catch { $("model").textContent = "unknown"; }
 }
 
@@ -339,7 +342,7 @@ function onStage(d) {
     deps: n => `${n} vulnerable packages`, dedupe: n => `${n} removed`,
     enrich: n => `${n} scored`, ai: n => `${n} reviewed`,
   };
-  if (d.state === "done") setStageDetail(d.stage, labels[d.stage](d.count) + (d.tool && d.tool !== "osv-scanner" ? " (pip-audit)" : ""));
+  if (d.state === "done") setStageDetail(d.stage, labels[d.stage](d.count) + (d.tool && d.tool !== "osv-scanner" ? " (pip-audit)" : "") + (d.rules ? ` · ${d.rules}` : ""));
   if (d.state === "skipped") setStageDetail(d.stage, d.detail ? `Skipped: ${d.detail}` : "Skipped");
   if (d.state === "active") setStageDetail(d.stage, d.stage === "ai" ? "Sending findings…" : "Running…");
   if (d.notes) showNotes(d.notes);
@@ -428,7 +431,7 @@ function realCard(f, v) {
   const card = el("article", `card real bd-${r ? r.priority : s}`);
   const top = el("div", "top");
   top.append(el("span", `sev bg-${s}`, s), el("span", "rule", title(f)), el("span", "where", where(f)),
-             el("span", "conf", `confidence: ${v.confidence}`));
+             el("span", "conf", (v.by === "memory" ? "from memory · " : "") + `confidence: ${v.confidence}`));
   card.append(top);
   if (v.explanation) card.append(el("p", "", v.explanation));
   if (r) card.append(riskBox(r));
@@ -440,7 +443,7 @@ function realCard(f, v) {
 function minorCard(f, v) {
   const card = el("article", "card minor");
   const top = el("div", "top");
-  const kind = v.verdict === "duplicate" ? (v.by === "rule" ? "Exact repeat" : "Duplicate (AI)") : "False positive";
+  const kind = v.verdict === "duplicate" ? (v.by === "rule" ? "Duplicate (rule)" : "Duplicate (AI)") : (v.by === "memory" ? "False positive (from memory)" : "False positive");
   top.append(el("span", "kind", kind), el("span", "rule", title(f)), el("span", "where", where(f)));
   card.append(top);
   const p = el("p", "", v.explanation || "");
@@ -467,7 +470,8 @@ function updateCounts() {
   $("rawCount").textContent = raw.length;
   $("realCount").textContent = vs.filter(v => v.verdict === "real").length;
   $("exactCount").textContent = vs.filter(v => v.by === "rule").length;
-  $("aiDupCount").textContent = vs.filter(v => v.by === "ai" && v.verdict === "duplicate").length;
+  $("aiDupCount").textContent = vs.filter(v => v.by !== "rule" && v.verdict === "duplicate").length;
+  $("memCount").textContent = vs.filter(v => v.by === "memory").length;
   $("fpCount").textContent = vs.filter(v => v.verdict === "false_positive").length;
   $("pendingCount").textContent = raw.length - vs.length;
   $("fixCount").textContent = fixes;

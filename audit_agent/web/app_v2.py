@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from audit_agent.pipeline import AuditRun
 from audit_agent.scanners.osv_scanner import find_osv_scanner
 from audit_agent.scanners.secret_scanner import find_gitleaks
+from audit_agent.triage import providers
 from audit_agent.triage.llm_triage import DEFAULT_MODEL
 from audit_agent.triage.validated_triage import triage_batches_validated
 
@@ -32,6 +33,7 @@ DEMO_RULES = ROOT / "demo" / "rules.yaml"
 RECORDING = ROOT / "demo" / "recordings" / "last_run_v2.json"
 
 MODEL = os.environ.get("AUDIT_MODEL", DEFAULT_MODEL)
+MEMORY = os.environ.get("AUDIT_MEMORY", "1").lower() not in ("0", "false", "no")
 PACE = float(os.environ.get("AUDIT_PACE", "0.35"))   # on-screen pacing only
 OFFLINE = os.environ.get("AUDIT_OFFLINE", "").lower() in ("1", "true", "yes")
 
@@ -52,15 +54,19 @@ def index():
 def config():
     return {
         "model": MODEL,
-        "has_api_key": bool(os.environ.get("GROQ_API_KEY")),
+        "has_api_key": providers.missing_key(MODEL) is None,
+        "key_problem": providers.missing_key(MODEL),
+        "memory": MEMORY,
         "has_recording": RECORDING.exists(),
         "tools": {"osv_scanner": bool(find_osv_scanner()), "gitleaks": bool(find_gitleaks())},
     }
 
 
 @app.get("/api/scan")
-def scan(target: str = "demo", rules: str = "demo", deps: bool = True, secrets: bool = True,
+def scan(target: str = "demo", rules: str = "smart", deps: bool = True, secrets: bool = True,
          enrich: bool = True, replay: bool = False):
+    if rules not in ("smart", "auto", "baseline", "demo"):
+        rules = "smart"   # the browser can only pick a named rule set, never an arbitrary path
     stream = _replay() if replay else _live_scan(target.strip(), rules, deps, secrets, enrich)
     return StreamingResponse(stream, media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -99,11 +105,12 @@ def _live_scan(target: str, rules: str, deps: bool, secrets: bool, enrich: bool)
     cleanup = None
     try:
         yield emit("start", {"mode": "live", "model": MODEL, "target": target or "demo"})
-        if not os.environ.get("GROQ_API_KEY"):
-            raise ValueError("No GROQ_API_KEY found. Add it to your .env file, or replay the last recorded run.")
+        problem = providers.missing_key(MODEL)
+        if problem:
+            raise ValueError(problem + " Or replay the last recorded run.")
 
         root, cleanup = _resolve_target(target)
-        run = AuditRun(root, rules=str(DEMO_RULES) if rules == "demo" else "auto",
+        run = AuditRun(root, rules=rules, memory=MEMORY,
                        deps=deps, secrets=secrets, enrich=enrich, offline=OFFLINE,
                        model=MODEL, triage_fn=triage_fn)
         for event, data in run.events():

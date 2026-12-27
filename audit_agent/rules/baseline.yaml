@@ -1,0 +1,454 @@
+# ThreatFlow baseline rules
+#
+# A small, offline Semgrep ruleset that ships with the tool, so every scan
+# finds application-code issues even when Semgrep's online registry
+# (--config auto) can't be reached. It covers the most common injection,
+# deserialization, crypto, secret and configuration bugs in Python,
+# JavaScript / TypeScript, Java, Go and PHP. Taint rules follow user input
+# (request parameters, body, cookies, headers) into dangerous calls.
+#
+# The registry's community rules are broader; these are the fallback.
+
+rules:
+  # ------------------------------------------------------------- Python
+
+  - id: py-sql-injection
+    languages: [python]
+    severity: ERROR
+    message: SQL query built with string formatting or concatenation. If any part comes from user input, this is SQL injection. Use parameterised queries.
+    metadata: {cwe: "CWE-89", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute($Q % ..., ...)
+          - pattern: $DB.execute($Q.format(...), ...)
+          - pattern: $DB.execute(f"...", ...)
+          - pattern: $DB.execute("..." + $X, ...)
+          - pattern: |
+              $Q = "..." % $V
+              ...
+              $DB.execute($Q, ...)
+          - pattern: |
+              $Q = f"..."
+              ...
+              $DB.execute($Q, ...)
+          - pattern: |
+              $Q = "..." + $V
+              ...
+              $DB.execute($Q, ...)
+          - pattern: |
+              $Q = "...".format(...)
+              ...
+              $DB.execute($Q, ...)
+          - pattern: sqlalchemy.text(f"...")
+          - pattern: $DB.raw(f"...", ...)
+
+  - id: py-command-injection
+    languages: [python]
+    severity: ERROR
+    message: Command run through a shell. If the command string contains user input, an attacker can run arbitrary commands. Pass a list of arguments without shell=True.
+    metadata: {cwe: "CWE-78", category: injection}
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - patterns:
+          - pattern: os.system($X)
+          - pattern-not: os.system("...")
+      - patterns:
+          - pattern: os.popen($X, ...)
+          - pattern-not: os.popen("...", ...)
+
+  - id: py-code-injection
+    languages: [python]
+    severity: ERROR
+    message: eval/exec on a non-constant value can run arbitrary Python code.
+    metadata: {cwe: "CWE-95", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+
+  - id: py-insecure-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Deserializing untrusted data with pickle / marshal / unsafe YAML can execute code. Use JSON or yaml.safe_load.
+    metadata: {cwe: "CWE-502", category: deserialization}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: cPickle.loads(...)
+      - pattern: marshal.loads(...)
+      - pattern: jsonpickle.decode(...)
+      - pattern: yaml.unsafe_load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+
+  - id: py-hardcoded-secret
+    languages: [python]
+    severity: WARNING
+    message: A credential (key, token or password) is hardcoded in source code. Anyone with access to the repository can use it. Load it from an environment variable or a secrets manager.
+    metadata: {cwe: "CWE-798", category: secrets}
+    patterns:
+      - pattern: $NAME = "$VALUE"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i)^.*(secret|secret_?key|passw(or)?d|api_?key|access_?key|private_?key|auth_?token|token|credentials?)$
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^[^\s]{16,}$
+
+  - id: py-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA-1 are broken for security use (passwords, signatures). Use bcrypt/argon2 for passwords and SHA-256+ elsewhere.
+    metadata: {cwe: "CWE-327", category: crypto}
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+      - pattern: hashlib.new("md5", ...)
+      - pattern: hashlib.new("sha1", ...)
+
+  - id: py-flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Flask debug mode exposes an interactive debugger that allows code execution. Never enable it in production.
+    metadata: {cwe: "CWE-489", category: configuration}
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: py-tls-verification-disabled
+    languages: [python]
+    severity: WARNING
+    message: TLS certificate verification is disabled, allowing man-in-the-middle attacks.
+    metadata: {cwe: "CWE-295", category: crypto}
+    pattern-either:
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: httpx.$M(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+
+  - id: py-jwt-signature-not-verified
+    languages: [python]
+    severity: ERROR
+    message: JWT decoded without verifying its signature, so anyone can forge tokens.
+    metadata: {cwe: "CWE-347", category: auth}
+    pattern-either:
+      - pattern: |
+          jwt.decode(..., options={..., "verify_signature": False, ...}, ...)
+      - pattern: jwt.decode(..., verify=False, ...)
+
+  - id: py-template-injection
+    languages: [python]
+    severity: ERROR
+    message: render_template_string with a non-constant template allows server-side template injection (code execution).
+    metadata: {cwe: "CWE-1336", category: injection}
+    patterns:
+      - pattern: flask.render_template_string($X, ...)
+      - pattern-not: flask.render_template_string("...", ...)
+
+  - id: py-unsafe-markup
+    languages: [python]
+    severity: WARNING
+    message: Marking a non-constant string as safe HTML disables escaping and can lead to XSS.
+    metadata: {cwe: "CWE-79", category: xss}
+    patterns:
+      - pattern-either:
+          - pattern: markupsafe.Markup($X)
+          - pattern: flask.Markup($X)
+          - pattern: django.utils.safestring.mark_safe($X)
+      - pattern-not: markupsafe.Markup("...")
+      - pattern-not: flask.Markup("...")
+      - pattern-not: django.utils.safestring.mark_safe("...")
+
+  - id: py-insecure-tempfile
+    languages: [python]
+    severity: WARNING
+    message: tempfile.mktemp is race-prone; an attacker can create the file first. Use tempfile.mkstemp or NamedTemporaryFile.
+    metadata: {cwe: "CWE-377", category: configuration}
+    pattern: tempfile.mktemp(...)
+
+  - id: py-csrf-exempt
+    languages: [python]
+    severity: WARNING
+    message: CSRF protection is disabled for this view.
+    metadata: {cwe: "CWE-352", category: auth}
+    pattern: |
+      @django.views.decorators.csrf.csrf_exempt
+      def $F(...):
+        ...
+
+  - id: py-tainted-path
+    languages: [python]
+    severity: ERROR
+    message: A file path comes from the request. An attacker can read or write arbitrary files with ../ (path traversal).
+    metadata: {cwe: "CWE-22", category: path-traversal}
+    mode: taint
+    pattern-sources: &py-sources
+      - pattern: flask.request.$ATTR
+      - pattern: flask.request.$ATTR.get(...)
+      - pattern: flask.request.$ATTR[...]
+      - pattern: flask.request.get_json(...)
+      - pattern: $REQ.GET.get(...)
+      - pattern: $REQ.POST.get(...)
+      - pattern: $REQ.GET[...]
+      - pattern: $REQ.POST[...]
+    pattern-sinks:
+      - pattern: open(...)
+      - pattern: flask.send_file(...)
+      - pattern: os.remove(...)
+    pattern-sanitizers:
+      - pattern: werkzeug.utils.secure_filename(...)
+      - pattern: os.path.basename(...)
+
+  - id: py-tainted-ssrf
+    languages: [python]
+    severity: ERROR
+    message: The server makes a request to a URL taken from user input (server-side request forgery). Attackers can reach internal services.
+    metadata: {cwe: "CWE-918", category: ssrf}
+    mode: taint
+    pattern-sources: *py-sources
+    pattern-sinks:
+      - pattern: requests.$M($URL, ...)
+      - pattern: urllib.request.urlopen($URL, ...)
+      - pattern: httpx.$M($URL, ...)
+
+  - id: py-tainted-redirect
+    languages: [python]
+    severity: WARNING
+    message: Redirect target taken from user input (open redirect), useful for phishing.
+    metadata: {cwe: "CWE-601", category: redirect}
+    mode: taint
+    pattern-sources: *py-sources
+    pattern-sinks:
+      - pattern: flask.redirect(...)
+
+  - id: py-tainted-xss
+    languages: [python]
+    severity: ERROR
+    message: User input is returned inside HTML without escaping (cross-site scripting).
+    metadata: {cwe: "CWE-79", category: xss}
+    mode: taint
+    pattern-sources: *py-sources
+    pattern-sinks:
+      - patterns:
+          - pattern-inside: |
+              @$APP.route(...)
+              def $F(...):
+                ...
+          - pattern-either:
+              - pattern: return $HTML
+              - pattern: flask.make_response($HTML, ...)
+          - metavariable-regex:
+              metavariable: $HTML
+              regex: (?s)^f?["'].*<[a-zA-Z/].*
+          - focus-metavariable: $HTML
+
+  # ------------------------------------------------- JavaScript / TypeScript
+
+  - id: js-code-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval / new Function / string setTimeout on a non-constant value can run arbitrary code.
+    metadata: {cwe: "CWE-95", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(..., $X)
+          - pattern: setTimeout($X, ...)
+          - pattern: setInterval($X, ...)
+      - pattern-not: eval("...")
+      - pattern-not: new Function("...")
+      - pattern-not: setTimeout(function (...) {...}, ...)
+      - pattern-not: setTimeout((...) => {...}, ...)
+      - pattern-not: setTimeout((...) => $Y, ...)
+      - pattern-not: setInterval(function (...) {...}, ...)
+      - pattern-not: setInterval((...) => {...}, ...)
+      - pattern-not: setInterval((...) => $Y, ...)
+
+  - id: js-command-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A shell command is built from a non-constant string. With user input this is command injection. Use execFile/spawn with an argument array.
+    metadata: {cwe: "CWE-78", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: require('child_process').exec($CMD, ...)
+          - pattern: require('child_process').execSync($CMD, ...)
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+      - pattern-not: $CP.exec("...", ...)
+      - pattern-not: $CP.execSync("...", ...)
+      - pattern-not: require('child_process').exec("...", ...)
+      - pattern-not: require('child_process').execSync("...", ...)
+      - metavariable-regex:
+          metavariable: $CP
+          regex: (?i)^(child_?process|cp|childProcess|proc)$
+
+  - id: js-sql-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: SQL query built with string concatenation or a template literal. Use parameterised queries (placeholders).
+    metadata: {cwe: "CWE-89", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query("..." + $X, ...)
+          - pattern: $DB.query(`...${$X}...`, ...)
+          - pattern: $DB.execute("..." + $X, ...)
+          - pattern: $DB.execute(`...${$X}...`, ...)
+          - pattern: $DB.raw(`...${$X}...`, ...)
+      - metavariable-regex:
+          metavariable: $DB
+          regex: (?i).*(db|conn|connection|pool|client|knex|sequelize|mysql|pg|sql).*
+
+  - id: js-dom-xss
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Non-constant HTML written into the page (innerHTML / document.write). With user input this is cross-site scripting.
+    metadata: {cwe: "CWE-79", category: xss}
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+          - pattern: document.write($X)
+          - pattern: $EL.insertAdjacentHTML($P, $X)
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: document.write("...")
+
+  - id: js-tainted-express
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Request input flows into a dangerous Express sink (reflected XSS, path traversal or open redirect).
+    metadata: {cwe: "CWE-79", category: injection}
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.query
+      - pattern: $REQ.body
+      - pattern: $REQ.params
+      - pattern: $REQ.cookies
+      - pattern: $REQ.headers
+    pattern-sinks:
+      - pattern: $RES.send(...)
+      - pattern: $RES.write(...)
+      - pattern: $RES.redirect(...)
+      - pattern: $RES.sendFile(...)
+      - pattern: fs.readFile(...)
+      - pattern: fs.readFileSync(...)
+      - pattern: fs.createReadStream(...)
+    pattern-sanitizers:
+      - pattern: escape(...)
+      - pattern: path.basename(...)
+      - pattern: encodeURIComponent(...)
+
+  - id: js-tls-verification-disabled
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: TLS certificate verification is disabled.
+    metadata: {cwe: "CWE-295", category: crypto}
+    pattern-either:
+      - pattern: |
+          {..., rejectUnauthorized: false, ...}
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+
+  - id: js-weak-hash
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: MD5/SHA-1 are broken for security use.
+    metadata: {cwe: "CWE-327", category: crypto}
+    pattern-either:
+      - pattern: crypto.createHash("md5")
+      - pattern: crypto.createHash("sha1")
+
+  # --------------------------------------------------------------- Java
+
+  - id: java-sql-injection
+    languages: [java]
+    severity: ERROR
+    message: SQL query built by string concatenation. Use PreparedStatement with ? placeholders.
+    metadata: {cwe: "CWE-89", category: injection}
+    pattern-either:
+      - pattern: $S.executeQuery("..." + $X)
+      - pattern: $S.executeUpdate("..." + $X)
+      - pattern: $S.execute("..." + $X)
+      - pattern: $C.prepareStatement("..." + $X)
+      - pattern: $S.executeQuery(String.format(...))
+
+  - id: java-command-injection
+    languages: [java]
+    severity: ERROR
+    message: OS command built from a non-constant string.
+    metadata: {cwe: "CWE-78", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: Runtime.getRuntime().exec($X)
+          - pattern: new ProcessBuilder($X, ...)
+      - pattern-not: Runtime.getRuntime().exec("...")
+      - pattern-not: new ProcessBuilder("...", ...)
+
+  - id: java-insecure-deserialization
+    languages: [java]
+    severity: ERROR
+    message: Java native deserialization of untrusted data can execute code.
+    metadata: {cwe: "CWE-502", category: deserialization}
+    pattern: (ObjectInputStream $O).readObject()
+
+  - id: java-weak-hash
+    languages: [java]
+    severity: WARNING
+    message: MD5/SHA-1 are broken for security use.
+    metadata: {cwe: "CWE-327", category: crypto}
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")
+      - pattern: MessageDigest.getInstance("SHA1")
+
+  # ----------------------------------------------------------------- Go
+
+  - id: go-sql-injection
+    languages: [go]
+    severity: ERROR
+    message: SQL query built with fmt.Sprintf or concatenation. Use placeholders.
+    metadata: {cwe: "CWE-89", category: injection}
+    pattern-either:
+      - pattern: $DB.Query(fmt.Sprintf(...), ...)
+      - pattern: $DB.Exec(fmt.Sprintf(...), ...)
+      - pattern: $DB.QueryRow(fmt.Sprintf(...), ...)
+      - pattern: $DB.Query("..." + $X, ...)
+      - pattern: $DB.Exec("..." + $X, ...)
+
+  - id: go-command-injection
+    languages: [go]
+    severity: ERROR
+    message: Command run through a shell with a non-constant string.
+    metadata: {cwe: "CWE-78", category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: exec.Command("sh", "-c", $X)
+          - pattern: exec.Command("bash", "-c", $X)
+          - pattern: exec.Command("cmd", "/c", $X)
+      - pattern-not: exec.Command($SH, $FLAG, "...")
+
+  # ---------------------------------------------------------------- PHP
+
+  - id: php-injection
+    languages: [php]
+    severity: ERROR
+    message: Request input ($_GET/$_POST/...) flows into a command, eval, SQL query or file include.
+    metadata: {cwe: "CWE-74", category: injection}
+    mode: taint
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+    pattern-sinks:
+      - pattern: shell_exec(...)
+      - pattern: system(...)
+      - pattern: exec(...)
+      - pattern: passthru(...)
+      - pattern: eval(...)
+      - pattern: mysqli_query($C, ...)
+      - pattern: $DB->query(...)
+      - pattern: include(...)
+      - pattern: require(...)

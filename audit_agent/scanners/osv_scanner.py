@@ -30,7 +30,8 @@ _EXIT_NO_PACKAGES = 128   # no lockfiles/manifests found
 
 
 def find_osv_scanner() -> str | None:
-    return os.environ.get("OSV_SCANNER_PATH") or shutil.which("osv-scanner")
+    from audit_agent.tools_setup import installed
+    return os.environ.get("OSV_SCANNER_PATH") or shutil.which("osv-scanner") or installed("osv-scanner")
 
 
 def severity_label(score: float | None) -> str:
@@ -59,7 +60,7 @@ def run_osv_scanner(target_path: str, binary: str | None = None, timeout: int = 
         raise FileNotFoundError("osv-scanner isn't installed or not on PATH.")
 
     cmd = [binary, "scan", "source", "-r", "--format", "json", str(target_path)]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
     if result.returncode == _EXIT_NO_PACKAGES:
         return []
@@ -161,7 +162,7 @@ def run_pip_audit(target_path: str) -> list[DependencyFinding]:
         return []
 
     cmd = [sys.executable, "-m", "pip_audit", "-r", str(req_file), "--format", "json"]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode not in (0, 1):
         raise RuntimeError(f"pip-audit failed: {result.stderr.strip()[:300]}")
     try:

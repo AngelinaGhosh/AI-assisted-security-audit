@@ -1,0 +1,544 @@
+{
+  "_about": "ThreatFlow vulnerability knowledge base. One document per vulnerability category. 'match' lists lower-case keywords looked for in a finding's rule id and message (first matching category wins, in file order). For each batch, only the categories present are added to the LLM prompt, so the model gets precise rules for exactly the issues it is judging. Edit or add documents here to teach the triage about new issue types. The examples must never be copied from the evaluation samples in demo/eval (a test checks this), so accuracy results stay fair.",
+  "categories": [
+    {
+      "category": "secret",
+      "cwe": "CWE-798",
+      "match": [
+        "gitleaks.",
+        "hardcoded-secret",
+        "hardcoded-api-key",
+        "hardcoded-credential",
+        "hard-coded",
+        "hardcoded",
+        "secret",
+        "api-key",
+        "api_key",
+        "password",
+        "token",
+        "credential",
+        "private-key"
+      ],
+      "what": "A credential (API key, token, password, private key) written directly in the source code.",
+      "real_when": [
+        "The value looks like a real credential: a known provider prefix (sk_live_, AKIA, ghp_, xoxb-, AIza...), a long random-looking string, or a private key block.",
+        "It is committed in a repository; anyone who can read the repo can use it, whether or not the code that uses it ever runs."
+      ],
+      "false_positive_when": [
+        "The 'secret' is a variable or form-field NAME, not a value (e.g. a constant that holds the name of a field or an environment variable).",
+        "The value is an obvious placeholder: \"changeme\", \"xxx\", \"<your-key>\", \"example\", \"dummy\", all the same character, or is read from os.environ / a config loader.",
+        "It is a public identifier that is meant to be public (e.g. a publishable/public key explicitly named as such)."
+      ],
+      "not_a_reason": [
+        "The file is a test or example file.",
+        "The value is masked in the input (masking is done by ThreatFlow, judge as if the full value were present)."
+      ],
+      "severity": "Live/production keys with a provider prefix: Critical. Other real-looking credentials: High. Test keys (sk_test_): Medium.",
+      "fix": "Remove the value from the code, rotate (revoke and reissue) the credential because it is already exposed in history, and load it from an environment variable or secrets manager.",
+      "examples": [
+        {
+          "code": "SLACK_BOT_TOKEN = \"xoxb-…(55 chars)\"",
+          "verdict": "real",
+          "why": "A bot token committed to the repo can be used by anyone who reads it."
+        },
+        {
+          "code": "DB_PASSWORD_VAR = \"DB_PASSWORD\"  # name of the env variable to read",
+          "verdict": "false_positive",
+          "why": "It is the name of an environment variable, not a password."
+        },
+        {
+          "code": "token = os.getenv(\"GITHUB_TOKEN\")",
+          "verdict": "false_positive",
+          "why": "Read from the environment, nothing is hardcoded."
+        }
+      ]
+    },
+    {
+      "category": "sql-injection",
+      "cwe": "CWE-89",
+      "match": [
+        "sql-injection",
+        "sqli",
+        "sql_injection",
+        "sqlalchemy",
+        "raw-query",
+        "sql"
+      ],
+      "what": "A SQL query built by string formatting, concatenation or f-strings.",
+      "real_when": [
+        "Any value inserted into the query string comes from outside the code: request parameters, form/JSON body, headers, cookies, files, environment, or a function argument whose callers pass such data.",
+        "The origin of the inserted value cannot be determined from the code shown (treat unknown as attacker-controlled, confidence medium)."
+      ],
+      "false_positive_when": [
+        "Every inserted value is a hard-coded constant or literal defined in the code (e.g. a fixed table name or a numeric constant).",
+        "The value is converted to a safe type first (int(x)) or checked against a fixed allow-list before use, as shown in the code.",
+        "The query actually uses parameters (?, %s, :name) passed separately to execute, and only constants are formatted in."
+      ],
+      "not_a_reason": [
+        "The function is not called anywhere (it is still vulnerable; reachability lowers priority, not validity).",
+        "The database is local (sqlite)."
+      ],
+      "severity": "User input reaching the query from a web route: Critical. Unknown source or internal-only: High.",
+      "fix": "Use parameterised queries, e.g. cursor.execute(\"SELECT * FROM t WHERE id = ?\", (pid,)); never build SQL with string formatting.",
+      "examples": [
+        {
+          "code": "order = request.form[\"sort\"]\ncur.execute(\"SELECT * FROM invoices ORDER BY \" + order)",
+          "verdict": "real",
+          "why": "A form field is concatenated into the query."
+        },
+        {
+          "code": "TABLE = \"audit_log\"\ncur.execute(f\"VACUUM {TABLE}\")",
+          "verdict": "false_positive",
+          "why": "Only a module-level constant is formatted into the query."
+        }
+      ]
+    },
+    {
+      "category": "command-injection",
+      "cwe": "CWE-78",
+      "match": [
+        "command-injection",
+        "shell-injection",
+        "subprocess",
+        "os-system",
+        "os.system",
+        "child_process",
+        "exec(",
+        "shell=true",
+        "runtime.exec",
+        "processbuilder",
+        "cmd-injection"
+      ],
+      "what": "An operating-system command executed through a shell (shell=True, os.system, child_process.exec) or built from a variable.",
+      "real_when": [
+        "Any part of the command string comes from user input or a value of unknown origin.",
+        "The command is built with formatting or concatenation and passed to a shell."
+      ],
+      "false_positive_when": [
+        "The entire command is a fixed literal string with no variables.",
+        "Variables come only from hard-coded constants, or are passed as a list of arguments without a shell and validated against an allow-list."
+      ],
+      "not_a_reason": [
+        "The function is not currently called."
+      ],
+      "severity": "User input in a shell command: Critical. Unknown source: High.",
+      "fix": "Pass a list of arguments without a shell (subprocess.run([\"tar\", \"-czf\", out, name])), and validate inputs against an allow-list.",
+      "examples": [
+        {
+          "code": "branch = payload[\"branch\"]\nos.system(\"git checkout \" + branch)",
+          "verdict": "real",
+          "why": "Webhook data is inserted into a shell command."
+        },
+        {
+          "code": "subprocess.call(\"systemctl restart nginx\", shell=True)",
+          "verdict": "false_positive",
+          "why": "Fixed command with no variables."
+        }
+      ]
+    },
+    {
+      "category": "code-injection",
+      "cwe": "CWE-95",
+      "match": [
+        "code-injection",
+        "eval",
+        "exec-use",
+        "new-function",
+        "settimeout-string"
+      ],
+      "what": "eval/exec/new Function (or string setTimeout) executed on a value that is not a constant.",
+      "real_when": [
+        "The evaluated value comes from user input or an unknown source."
+      ],
+      "false_positive_when": [
+        "The evaluated value is a constant literal, or eval is used only on a value produced entirely inside the code (e.g. a fixed expression)."
+      ],
+      "not_a_reason": [
+        "The function is not currently called."
+      ],
+      "severity": "User input evaluated: Critical (remote code execution). Unknown source: High.",
+      "fix": "Remove eval; parse the input with a safe parser (json.loads, ast.literal_eval for literals, or a small expression evaluator).",
+      "examples": [
+        {
+          "code": "rule = request.json[\"filter\"]\nmatches = [r for r in rows if eval(rule)]",
+          "verdict": "real",
+          "why": "A request value is executed as Python code."
+        }
+      ]
+    },
+    {
+      "category": "deserialization",
+      "cwe": "CWE-502",
+      "match": [
+        "deserializ",
+        "pickle",
+        "yaml.load",
+        "unsafe-yaml",
+        "marshal",
+        "jsonpickle",
+        "objectinputstream",
+        "readobject"
+      ],
+      "what": "Deserializing data with a format that can execute code (pickle, marshal, unsafe YAML, Java native serialization).",
+      "real_when": [
+        "The data comes from a request, uploaded file, cookie, network, cache or any source an attacker could influence.",
+        "The source is unknown."
+      ],
+      "false_positive_when": [
+        "yaml.load is called with Loader=yaml.SafeLoader (or yaml.safe_load is used).",
+        "The data is a file created and fully controlled by the application itself and never writable by users (state this as medium confidence)."
+      ],
+      "not_a_reason": [
+        "The data is 'internal' without evidence in the code."
+      ],
+      "severity": "Untrusted data deserialized from a web request: Critical. Unknown source: High.",
+      "fix": "Use a data-only format (JSON) or yaml.safe_load; never unpickle untrusted data.",
+      "examples": [
+        {
+          "code": "session = pickle.loads(base64.b64decode(request.cookies[\"s\"]))",
+          "verdict": "real",
+          "why": "A cookie the user controls is unpickled: remote code execution."
+        },
+        {
+          "code": "settings = yaml.load(fh, Loader=yaml.SafeLoader)",
+          "verdict": "false_positive",
+          "why": "SafeLoader cannot construct arbitrary objects."
+        }
+      ]
+    },
+    {
+      "category": "path-traversal",
+      "cwe": "CWE-22",
+      "match": [
+        "path-traversal",
+        "tainted-path",
+        "directory-traversal",
+        "lfi",
+        "send_file",
+        "sendfile"
+      ],
+      "what": "A file path built from user input, allowing ../ to read or write other files.",
+      "real_when": [
+        "A request value becomes part of a file path for open/send_file/readFile without sanitising it."
+      ],
+      "false_positive_when": [
+        "The value is passed through secure_filename / os.path.basename / path.basename, or the resolved path is checked to stay inside the intended directory, as shown in the code."
+      ],
+      "not_a_reason": [
+        "os.path.join is used (join does not prevent ../ or absolute paths)."
+      ],
+      "severity": "From a web route: High (Critical if it allows writing/deleting files).",
+      "fix": "Use werkzeug.utils.secure_filename or os.path.basename, then resolve the path and check it is inside the allowed directory.",
+      "examples": [
+        {
+          "code": "doc = request.GET[\"doc\"]\nreturn FileResponse(open(MEDIA_ROOT + \"/\" + doc, \"rb\"))",
+          "verdict": "real",
+          "why": "?doc=../../settings.py reads files outside the media folder."
+        },
+        {
+          "code": "name = secure_filename(request.args[\"f\"])\nreturn send_from_directory(UPLOADS, name)",
+          "verdict": "false_positive",
+          "why": "secure_filename removes path separators and send_from_directory stays inside UPLOADS."
+        }
+      ]
+    },
+    {
+      "category": "ssrf",
+      "cwe": "CWE-918",
+      "match": [
+        "ssrf",
+        "server-side-request",
+        "tainted-url",
+        "tainted-ssrf"
+      ],
+      "what": "The server requests a URL taken from user input (server-side request forgery).",
+      "real_when": [
+        "The URL, or its host, comes from a request parameter or other user-controlled data."
+      ],
+      "false_positive_when": [
+        "The URL is a constant, or only a path/query parameter is user-controlled while the host is fixed and the value is URL-encoded."
+      ],
+      "not_a_reason": [
+        "A timeout is set."
+      ],
+      "severity": "High (Critical in cloud environments where metadata endpoints are reachable).",
+      "fix": "Allow only specific hosts/schemes (allow-list), block internal IP ranges, and don't follow redirects to them.",
+      "examples": [
+        {
+          "code": "hook = request.json[\"webhook_url\"]\nhttpx.post(hook, json=event)",
+          "verdict": "real",
+          "why": "The user chooses which URL the server calls."
+        },
+        {
+          "code": "requests.get(STATUS_URL, timeout=3)  # STATUS_URL is a constant",
+          "verdict": "false_positive",
+          "why": "The URL is fixed in the code."
+        }
+      ]
+    },
+    {
+      "category": "xss",
+      "cwe": "CWE-79",
+      "match": [
+        "xss",
+        "cross-site",
+        "innerhtml",
+        "document.write",
+        "markup",
+        "mark_safe",
+        "dom-xss",
+        "tainted-express",
+        "reflected"
+      ],
+      "what": "User input placed in an HTML response or the DOM without escaping (cross-site scripting).",
+      "real_when": [
+        "Request data is concatenated or formatted into HTML that is returned or written to the page.",
+        "innerHTML/document.write receives a value that is not a constant."
+      ],
+      "false_positive_when": [
+        "The value is a constant string, or is escaped (html.escape, escape(), a template engine with autoescaping) before insertion.",
+        "The response is served as JSON (res.json, application/json), not HTML."
+      ],
+      "not_a_reason": [
+        "The page is 'only internal'."
+      ],
+      "severity": "Reflected/stored XSS from a web route: High. DOM XSS with unknown source: Medium.",
+      "fix": "Render through a template with autoescaping, or escape the value (html.escape / a sanitiser) before inserting it into HTML; use textContent instead of innerHTML.",
+      "examples": [
+        {
+          "code": "name = req.query.user\nres.write(\"<p>Welcome back, \" + name + \"</p>\")",
+          "verdict": "real",
+          "why": "A query parameter is written into HTML unescaped."
+        },
+        {
+          "code": "footer.innerHTML = \"&copy; Example Ltd\"",
+          "verdict": "false_positive",
+          "why": "Constant HTML."
+        }
+      ]
+    },
+    {
+      "category": "template-injection",
+      "cwe": "CWE-1336",
+      "match": [
+        "template-injection",
+        "ssti",
+        "render_template_string"
+      ],
+      "what": "A template is built from user input and rendered (server-side template injection).",
+      "real_when": [
+        "Any part of the template text comes from user input."
+      ],
+      "false_positive_when": [
+        "The template text is constant and user input is only passed as a render variable (render_template_string(\"Hello {{ name }}\", name=name))."
+      ],
+      "not_a_reason": [],
+      "severity": "Critical (template injection usually leads to code execution).",
+      "fix": "Keep the template constant and pass user input as a variable to render_template / render_template_string.",
+      "examples": [
+        {
+          "code": "body = request.form[\"email_template\"]\nhtml = jinja2.Template(body).render(user=user)",
+          "verdict": "real",
+          "why": "The user writes the template itself."
+        },
+        {
+          "code": "render_template_string(\"<h2>{{ title }}</h2>\", title=request.args[\"t\"])",
+          "verdict": "false_positive",
+          "why": "The template is constant; user input is only a variable, which is escaped."
+        }
+      ]
+    },
+    {
+      "category": "open-redirect",
+      "cwe": "CWE-601",
+      "match": [
+        "open-redirect",
+        "tainted-redirect",
+        "redirect"
+      ],
+      "what": "A redirect target taken from user input.",
+      "real_when": [
+        "The redirect URL comes from a request parameter without checking that it is a relative path or an allowed host."
+      ],
+      "false_positive_when": [
+        "The target is constant, or is validated to be a relative path on the same site / an allow-listed host."
+      ],
+      "not_a_reason": [],
+      "severity": "Medium (High when used in login flows, since it enables convincing phishing).",
+      "fix": "Only allow relative paths or an allow-list of hosts; otherwise redirect to a default page.",
+      "examples": [
+        {
+          "code": "res.redirect(req.query.returnTo)",
+          "verdict": "real",
+          "why": "?returnTo=https://evil.example sends users to an attacker site."
+        },
+        {
+          "code": "return redirect(url_for(\"dashboard\"))",
+          "verdict": "false_positive",
+          "why": "Fixed internal destination."
+        }
+      ]
+    },
+    {
+      "category": "weak-hash",
+      "cwe": "CWE-327",
+      "match": [
+        "weak-hash",
+        "md5",
+        "sha1",
+        "insecure-hash",
+        "weak-crypto"
+      ],
+      "what": "MD5 or SHA-1 used.",
+      "real_when": [
+        "The hash protects something: passwords, tokens, signatures, integrity checks against tampering, or anything an attacker benefits from colliding or reversing.",
+        "The purpose is unclear from the code (confidence medium)."
+      ],
+      "false_positive_when": [
+        "The code shows a non-security purpose: caching, change detection, de-duplication, sharding or bucketing, non-secret identifiers. Mark false positive, or real with severity Low if you think it should still be replaced."
+      ],
+      "not_a_reason": [
+        "The function is not currently called."
+      ],
+      "severity": "Password hashing: High. Signatures/tokens/integrity: Medium-High. Non-security use: false positive or Low.",
+      "fix": "Passwords: bcrypt/argon2/scrypt. Other security uses: SHA-256 or better (HMAC for authentication).",
+      "examples": [
+        {
+          "code": "sig = hashlib.sha1(secret + body).hexdigest()  # webhook signature",
+          "verdict": "real",
+          "why": "SHA-1 used to authenticate requests; use HMAC-SHA256."
+        },
+        {
+          "code": "bucket = int(hashlib.md5(user_id.encode()).hexdigest(), 16) % 10  # A/B test group",
+          "verdict": "false_positive",
+          "why": "Only used to split users into groups, not for security."
+        }
+      ]
+    },
+    {
+      "category": "tls-verification",
+      "cwe": "CWE-295",
+      "match": [
+        "tls",
+        "verify=false",
+        "verify-false",
+        "certificate",
+        "unverified",
+        "rejectunauthorized",
+        "ssl-verification"
+      ],
+      "what": "TLS certificate verification turned off.",
+      "real_when": [
+        "verify=False / rejectUnauthorized: false / an unverified SSL context is used for a real network request, even to a fixed URL."
+      ],
+      "false_positive_when": [
+        "The request only goes to localhost in a clearly local-development-only code path."
+      ],
+      "not_a_reason": [
+        "The URL is a constant (the attack is on the connection, not the URL)."
+      ],
+      "severity": "Medium (High if credentials or payment data are sent).",
+      "fix": "Remove verify=False; if a private CA is used, pass its bundle with verify=\"/path/ca.pem\".",
+      "examples": [
+        {
+          "code": "axios.get(url, { httpsAgent: new https.Agent({ rejectUnauthorized: false }) })",
+          "verdict": "real",
+          "why": "Certificate checks are off, so the connection can be intercepted."
+        }
+      ]
+    },
+    {
+      "category": "debug-mode",
+      "cwe": "CWE-489",
+      "match": [
+        "debug",
+        "flask-debug"
+      ],
+      "what": "A web framework running in debug mode.",
+      "real_when": [
+        "Flask/Django debug is enabled in code that can run in production, especially with host=\"0.0.0.0\" (the Werkzeug debugger allows code execution)."
+      ],
+      "false_positive_when": [
+        "Debug is controlled by an environment variable that defaults to off."
+      ],
+      "not_a_reason": [
+        "It is inside if __name__ == \"__main__\" (that is exactly how the app is started)."
+      ],
+      "severity": "High when listening on all interfaces, otherwise Medium.",
+      "fix": "Set debug=False (or read it from an environment variable defaulting to False) and run behind a production server.",
+      "examples": [
+        {
+          "code": "DEBUG = True  # Django settings used in production",
+          "verdict": "real",
+          "why": "Debug pages leak settings and stack traces."
+        },
+        {
+          "code": "app.run(debug=os.environ.get(\"FLASK_DEBUG\") == \"1\")",
+          "verdict": "false_positive",
+          "why": "Off unless explicitly enabled in the environment."
+        }
+      ]
+    },
+    {
+      "category": "auth-config",
+      "cwe": "CWE-352",
+      "match": [
+        "csrf",
+        "jwt",
+        "signature-not-verified",
+        "verify_signature",
+        "mktemp",
+        "tempfile"
+      ],
+      "what": "Authentication or safety configuration weakened: CSRF protection disabled, JWT signature not verified, insecure temporary files.",
+      "real_when": [
+        "The setting is weakened on code that handles real requests or data."
+      ],
+      "false_positive_when": [
+        "The code is an API authenticated by tokens rather than cookies (CSRF does not apply), shown in the code."
+      ],
+      "not_a_reason": [],
+      "severity": "JWT without signature check: Critical. CSRF disabled on state-changing views: Medium-High. mktemp: Low-Medium.",
+      "fix": "Verify JWT signatures with a fixed algorithm list; keep CSRF protection on cookie-authenticated views; use tempfile.mkstemp/NamedTemporaryFile.",
+      "examples": []
+    },
+    {
+      "category": "dependency-cve",
+      "cwe": "",
+      "match": [],
+      "what": "A published vulnerability (CVE/GHSA/OSV) in a third-party package version used by the project.",
+      "real_when": [
+        "Always real: the version is listed as affected in a vulnerability database."
+      ],
+      "false_positive_when": [
+        "Never. Use risk.reachability and risk.exposure to set severity and explain priority instead."
+      ],
+      "not_a_reason": [
+        "The package is not imported (lower the severity and say it is unused, but keep it).",
+        "Another CVE in the same package exists (each CVE is a separate issue)."
+      ],
+      "severity": "Base on CVSS and risk data: in CISA KEV or high EPSS and imported in an internet-facing app: Critical/High. Not imported or transitive: Low-Medium.",
+      "fix": "Upgrade the package to a fixed version (the highest fixed version fixes all of its listed CVEs).",
+      "examples": []
+    },
+    {
+      "category": "other",
+      "cwe": "",
+      "match": [],
+      "what": "Any other scanner finding.",
+      "real_when": [
+        "The code shown can be exploited or weakens security in a realistic way."
+      ],
+      "false_positive_when": [
+        "The code shown proves the risky value is a constant, validated, or never security relevant."
+      ],
+      "not_a_reason": [
+        "The function is unused.",
+        "The file path contains test or fixture."
+      ],
+      "severity": "Judge by real-world exploitability.",
+      "fix": "Give a concrete, short fix.",
+      "examples": []
+    }
+  ]
+}

@@ -13,6 +13,7 @@
 """
 import json
 import re
+from collections.abc import Callable
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
@@ -160,7 +161,11 @@ def extract_json(text: str) -> Any:
     raise ValueError(f"no valid JSON in model output (starts: {text[:120]!r})")
 
 
-def validate_batch(data: Any, batch_size: int) -> tuple[dict[int, Verdict], list[str]]:
+def validate_batch(
+    data: Any,
+    batch_size: int,
+    allow_duplicate: Callable[[int, int], tuple[bool, str]] | None = None,
+) -> tuple[dict[int, Verdict], list[str]]:
     """Validate a parsed response against a batch of `batch_size` findings.
 
     Returns ({id: Verdict}, issues). Findings the model skipped are simply
@@ -201,6 +206,12 @@ def validate_batch(data: Any, batch_size: int) -> tuple[dict[int, Verdict], list
             # must point at an *earlier* finding, which also rules out cycles
             issues.append(f"id {v.id}: invalid duplicate_of {v.duplicate_of}, ignored")
             v.duplicate_of = None
+        if v.duplicate_of is not None and allow_duplicate is not None:
+            ok, why = allow_duplicate(v.id, v.duplicate_of)
+            if not ok:
+                # the model merged two different vulnerabilities; keep both
+                issues.append(f"rejected duplicate: id {v.id} is not the same issue as id {v.duplicate_of} ({why})")
+                v.duplicate_of = None
         verdicts[v.id] = v
 
     # a duplicate of a duplicate should point at the original

@@ -1,0 +1,73 @@
+{
+ "scanner only (no AI)": [
+  {
+   "real_kept": [
+    29,
+    29
+   ],
+   "fp_caught": [
+    0,
+    5
+   ],
+   "dup_merged": [
+    0,
+    1
+   ],
+   "wrong_merges_proposed": 0,
+   "wrong_merges_final": 0,
+   "severity_ok": [
+    17,
+    17
+   ],
+   "accuracy": [
+    29,
+    35
+   ],
+   "response_fixes": 0,
+   "fallback_verdicts": 0,
+   "mistakes": [
+    "py-payment-key-semgrep: duplicate pair not merged correctly",
+    "py-sqli-constant: false positive judged real (High)",
+    "py-cmd-constant: false positive judged real (High)",
+    "py-md5-etag: false positive judged real (Medium)",
+    "js-sqli-constant: false positive judged real (High)",
+    "js-md5-fingerprint: false positive judged real (Medium)"
+   ],
+   "unmatched_labels": [],
+   "seconds": 0.0,
+   "issues": []
+  }
+ ],
+ "groq:openai/gpt-oss-120b": [
+  {
+   "real_kept": [
+    29,
+    29
+   ],
+   "fp_caught": [
+    5,
+    5
+   ],
+   "dup_merged": [
+    1,
+    1
+   ],
+   "wrong_merges_proposed": 0,
+   "wrong_merges_final": 0,
+   "severity_ok": [
+    17,
+    17
+   ],
+   "accuracy": [
+    35,
+    35
+   ],
+   "response_fixes": 0,
+   "fallback_verdicts": 0,
+   "mistakes": [],
+   "unmatched_labels": [],
+   "seconds": 52.3,
+   "issues": []
+  }
+ ]
+}

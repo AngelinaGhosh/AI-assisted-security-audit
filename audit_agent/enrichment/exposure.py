@@ -145,7 +145,8 @@ def _resolve(path: str, idx: CodebaseIndex) -> str:
     for candidate in (p.resolve(), (idx.root / p).resolve()):
         if str(candidate) in idx.sources:
             return str(candidate)
+    wanted = "/" + path.replace("\\", "/").lstrip("./")
     for known in idx.sources:
-        if known.endswith("/" + path.replace("\\", "/").lstrip("./")):
+        if known.replace("\\", "/").endswith(wanted):   # Windows paths use backslashes
             return known
     return path

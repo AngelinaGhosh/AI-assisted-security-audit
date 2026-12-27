@@ -33,7 +33,8 @@ class SecretScanResult:
 
 
 def find_gitleaks() -> str | None:
-    return os.environ.get("GITLEAKS_PATH") or shutil.which("gitleaks")
+    from audit_agent.tools_setup import installed
+    return os.environ.get("GITLEAKS_PATH") or shutil.which("gitleaks") or installed("gitleaks")
 
 
 def mask(secret: str) -> str:
@@ -57,7 +58,7 @@ def run_gitleaks(target_path: str, binary: str | None = None, timeout: int = 600
         "--no-banner", "--log-level", "error",
         "--exit-code", "0",            # finding leaks is not an error
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     if result.returncode != 0:
         raise RuntimeError(f"gitleaks failed (exit {result.returncode}): {result.stderr.strip()[:300]}")
 

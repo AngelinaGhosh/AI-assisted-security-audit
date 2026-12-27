@@ -12,4 +12,6 @@ fastapi==0.141.1
 uvicorn[standard]==0.54.0   # ASGI server that runs the web app
 httpx==0.28.1               # needed by FastAPI's TestClient in tests/test_web.py
 pytest==9.1.1
-pydantic==2.14.1            # used for validating LLM responses (next change)
+pydantic==2.14.1            # validates every LLM response
+openai==3.61.0              # other LLM providers (OpenAI, Gemini, OpenRouter, Ollama); Groq uses its own SDK
+tinydb==4.8.2               # verdict memory (small NoSQL document database)

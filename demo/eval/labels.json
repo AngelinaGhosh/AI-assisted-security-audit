@@ -1,0 +1,43 @@
+{
+  "_about": "Ground truth for demo/eval/samples. expect: real | false_positive | duplicate (of another label). low_ok: a real verdict with Low/Info severity also counts as correct. severity: AI severities accepted for real issues.",
+  "code": [
+    {"id": "py-payment-key",        "file": "shop_app.py", "line": 25,  "tool": "secret",  "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-payment-key-semgrep","file": "shop_app.py", "line": 25,  "tool": "semgrep", "expect": "duplicate", "of": "py-payment-key"},
+    {"id": "py-sqli-product",      "file": "shop_app.py", "line": 32,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-sqli-search",       "file": "shop_app.py", "line": 40,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-xss-search",        "file": "shop_app.py", "line": 41,  "tool": "semgrep", "expect": "real", "severity": ["High", "Medium"]},
+    {"id": "py-sqli-constant",     "file": "shop_app.py", "line": 47,  "tool": "semgrep", "expect": "false_positive"},
+    {"id": "py-path-traversal",    "file": "shop_app.py", "line": 53,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-ssrf",              "file": "shop_app.py", "line": 59,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High", "Medium"]},
+    {"id": "py-open-redirect",     "file": "shop_app.py", "line": 64,  "tool": "semgrep", "expect": "real", "severity": ["High", "Medium", "Low"]},
+    {"id": "py-unsafe-yaml",       "file": "shop_app.py", "line": 69,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-pickle",            "file": "shop_app.py", "line": 75,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-cmd-injection",     "file": "shop_app.py", "line": 81,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-cmd-constant",      "file": "shop_app.py", "line": 87,  "tool": "semgrep", "expect": "false_positive"},
+    {"id": "py-ssti",              "file": "shop_app.py", "line": 93,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "py-md5-password",      "file": "shop_app.py", "line": 97,  "tool": "semgrep", "expect": "real", "severity": ["High", "Medium"]},
+    {"id": "py-md5-etag",          "file": "shop_app.py", "line": 102, "tool": "semgrep", "expect": "false_positive", "low_ok": true},
+    {"id": "py-tls-disabled",      "file": "shop_app.py", "line": 106, "tool": "semgrep", "expect": "real", "severity": ["High", "Medium", "Low"]},
+    {"id": "py-flask-debug",       "file": "shop_app.py", "line": 110, "tool": "semgrep", "expect": "real", "severity": ["Critical", "High", "Medium"]},
+    {"id": "js-sqli-user",         "file": "server.js",   "line": 13,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "js-sqli-constant",     "file": "server.js",   "line": 18,  "tool": "semgrep", "expect": "false_positive"},
+    {"id": "js-cmd-injection",     "file": "server.js",   "line": 22,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "js-reflected-xss",     "file": "server.js",   "line": 26,  "tool": "semgrep", "expect": "real", "severity": ["High", "Medium"]},
+    {"id": "js-eval",              "file": "server.js",   "line": 30,  "tool": "semgrep", "expect": "real", "severity": ["Critical", "High"]},
+    {"id": "js-md5-fingerprint",   "file": "server.js",   "line": 34,  "tool": "semgrep", "expect": "false_positive", "low_ok": true}
+  ],
+  "dependencies": [
+    {"id": "CVE-2018-1000656", "package": "flask",    "expect": "real"},
+    {"id": "CVE-2019-1010083", "package": "flask",    "expect": "real"},
+    {"id": "CVE-2023-30861",   "package": "flask",    "expect": "real"},
+    {"id": "CVE-2026-27205",   "package": "flask",    "expect": "real"},
+    {"id": "CVE-2019-20477",   "package": "pyyaml",   "expect": "real"},
+    {"id": "CVE-2020-1747",    "package": "pyyaml",   "expect": "real"},
+    {"id": "CVE-2020-14343",   "package": "pyyaml",   "expect": "real"},
+    {"id": "CVE-2018-18074",   "package": "requests", "expect": "real"},
+    {"id": "CVE-2023-32681",   "package": "requests", "expect": "real"},
+    {"id": "CVE-2024-47081",   "package": "requests", "expect": "real"},
+    {"id": "CVE-2024-35195",   "package": "requests", "expect": "real"},
+    {"id": "CVE-2026-25645",   "package": "requests", "expect": "real"}
+  ]
+}

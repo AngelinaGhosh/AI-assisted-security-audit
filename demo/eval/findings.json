@@ -1,0 +1,509 @@
+{
+ "_about": "Frozen scanner output for demo/eval/samples. Regenerate with: python -m audit_agent.eval --refresh",
+ "findings": [
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.js-sql-injection",
+   "path": "server.js",
+   "line": 13,
+   "message": "SQL query built with string concatenation or a template literal. Use parameterised queries (placeholders).",
+   "raw_severity": "ERROR",
+   "snippet": "  db.query(\"SELECT * FROM users WHERE id = \" + req.query.id, (err, rows) => res.json(rows));",
+   "context": "   5 | const crypto = require('crypto');\n   6 | const mysql = require('mysql');\n   7 | \n   8 | const app = express();\n   9 | app.use(express.json());\n  10 | const db = mysql.createConnection({ host: 'localhost', user: 'shop' });\n  11 | \n  12 | app.get('/user', (req, res) => {\n  13 |   db.query(\"SELECT * FROM users WHERE id = \" + req.query.id, (err, rows) => res.json(rows));\n  14 | });\n  15 | \n  16 | app.get('/stats', (req, res) => {\n  17 |   const table = 'orders'; // fixed internal constant\n  18 |   db.query(`SELECT COUNT(*) AS n FROM ${table}`, (err, rows) => res.json(rows));\n  19 | });\n  20 | \n  21 | app.get('/ping', (req, res) => {",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.js-sql-injection",
+   "path": "server.js",
+   "line": 18,
+   "message": "SQL query built with string concatenation or a template literal. Use parameterised queries (placeholders).",
+   "raw_severity": "ERROR",
+   "snippet": "  db.query(`SELECT COUNT(*) AS n FROM ${table}`, (err, rows) => res.json(rows));",
+   "context": "  10 | const db = mysql.createConnection({ host: 'localhost', user: 'shop' });\n  11 | \n  12 | app.get('/user', (req, res) => {\n  13 |   db.query(\"SELECT * FROM users WHERE id = \" + req.query.id, (err, rows) => res.json(rows));\n  14 | });\n  15 | \n  16 | app.get('/stats', (req, res) => {\n  17 |   const table = 'orders'; // fixed internal constant\n  18 |   db.query(`SELECT COUNT(*) AS n FROM ${table}`, (err, rows) => res.json(rows));\n  19 | });\n  20 | \n  21 | app.get('/ping', (req, res) => {\n  22 |   child_process.exec('ping -c 1 ' + req.query.host, (err, out) => res.json({ out }));\n  23 | });\n  24 | \n  25 | app.get('/hello', (req, res) => {\n  26 |   res.send('<h1>Hello ' + req.query.name + '</h1>');",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.js-command-injection",
+   "path": "server.js",
+   "line": 22,
+   "message": "A shell command is built from a non-constant string. With user input this is command injection. Use execFile/spawn with an argument array.",
+   "raw_severity": "ERROR",
+   "snippet": "  child_process.exec('ping -c 1 ' + req.query.host, (err, out) => res.json({ out }));",
+   "context": "  14 | });\n  15 | \n  16 | app.get('/stats', (req, res) => {\n  17 |   const table = 'orders'; // fixed internal constant\n  18 |   db.query(`SELECT COUNT(*) AS n FROM ${table}`, (err, rows) => res.json(rows));\n  19 | });\n  20 | \n  21 | app.get('/ping', (req, res) => {\n  22 |   child_process.exec('ping -c 1 ' + req.query.host, (err, out) => res.json({ out }));\n  23 | });\n  24 | \n  25 | app.get('/hello', (req, res) => {\n  26 |   res.send('<h1>Hello ' + req.query.name + '</h1>');\n  27 | });\n  28 | \n  29 | app.post('/calc', (req, res) => {\n  30 |   res.json({ result: eval(req.body.expression) });",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.js-tainted-express",
+   "path": "server.js",
+   "line": 26,
+   "message": "Request input flows into a dangerous Express sink (reflected XSS, path traversal or open redirect).",
+   "raw_severity": "ERROR",
+   "snippet": "  res.send('<h1>Hello ' + req.query.name + '</h1>');",
+   "context": "  18 |   db.query(`SELECT COUNT(*) AS n FROM ${table}`, (err, rows) => res.json(rows));\n  19 | });\n  20 | \n  21 | app.get('/ping', (req, res) => {\n  22 |   child_process.exec('ping -c 1 ' + req.query.host, (err, out) => res.json({ out }));\n  23 | });\n  24 | \n  25 | app.get('/hello', (req, res) => {\n  26 |   res.send('<h1>Hello ' + req.query.name + '</h1>');\n  27 | });\n  28 | \n  29 | app.post('/calc', (req, res) => {\n  30 |   res.json({ result: eval(req.body.expression) });\n  31 | });\n  32 | \n  33 | function sessionFingerprint(userAgent) {\n  34 |   return crypto.createHash('md5').update(userAgent).digest('hex');",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.js-code-injection",
+   "path": "server.js",
+   "line": 30,
+   "message": "eval / new Function / string setTimeout on a non-constant value can run arbitrary code.",
+   "raw_severity": "ERROR",
+   "snippet": "  res.json({ result: eval(req.body.expression) });",
+   "context": "  22 |   child_process.exec('ping -c 1 ' + req.query.host, (err, out) => res.json({ out }));\n  23 | });\n  24 | \n  25 | app.get('/hello', (req, res) => {\n  26 |   res.send('<h1>Hello ' + req.query.name + '</h1>');\n  27 | });\n  28 | \n  29 | app.post('/calc', (req, res) => {\n  30 |   res.json({ result: eval(req.body.expression) });\n  31 | });\n  32 | \n  33 | function sessionFingerprint(userAgent) {\n  34 |   return crypto.createHash('md5').update(userAgent).digest('hex');\n  35 | }\n  36 | \n  37 | function showBanner(el) {\n  38 |   el.innerHTML = '<b>Winter sale!</b>'; // constant, safe",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.js-weak-hash",
+   "path": "server.js",
+   "line": 34,
+   "message": "MD5/SHA-1 are broken for security use.",
+   "raw_severity": "WARNING",
+   "snippet": "  return crypto.createHash('md5').update(userAgent).digest('hex');",
+   "context": "  26 |   res.send('<h1>Hello ' + req.query.name + '</h1>');\n  27 | });\n  28 | \n  29 | app.post('/calc', (req, res) => {\n  30 |   res.json({ result: eval(req.body.expression) });\n  31 | });\n  32 | \n  33 | function sessionFingerprint(userAgent) {\n  34 |   return crypto.createHash('md5').update(userAgent).digest('hex');\n  35 | }\n  36 | \n  37 | function showBanner(el) {\n  38 |   el.innerHTML = '<b>Winter sale!</b>'; // constant, safe\n  39 | }\n  40 | \n  41 | app.listen(3000);\n  42 | module.exports = { sessionFingerprint, showBanner };",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-hardcoded-secret",
+   "path": "shop_app.py",
+   "line": 25,
+   "message": "A credential (key, token or password) is hardcoded in source code. Anyone with access to the repository can use it. Load it from an environment variable or a secrets manager.",
+   "raw_severity": "WARNING",
+   "snippet": "PAYMENT_API_KEY = \"sk-l\u2026(40 chars)\"",
+   "context": "  17 | import subprocess\n  18 | \n  19 | import requests\n  20 | import yaml\n  21 | from flask import Flask, redirect, render_template_string, request, send_file\n  22 | \n  23 | app = Flask(__name__)\n  24 | DB = \"shop.db\"\n  25 | PAYMENT_API_KEY = \"sk-l\u2026(40 chars)\"\n  26 | \n  27 | \n  28 | @app.route(\"/product\")\n  29 | def product():\n  30 |     pid = request.args.get(\"id\")\n  31 |     conn = sqlite3.connect(DB)\n  32 |     row = conn.execute(\"SELECT * FROM products WHERE id = \" + pid).fetchone()\n  33 |     return str(row)",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-sql-injection",
+   "path": "shop_app.py",
+   "line": 32,
+   "message": "SQL query built with string formatting or concatenation. If any part comes from user input, this is SQL injection. Use parameterised queries.",
+   "raw_severity": "ERROR",
+   "snippet": "    row = conn.execute(\"SELECT * FROM products WHERE id = \" + pid).fetchone()",
+   "context": "  24 | DB = \"shop.db\"\n  25 | PAYMENT_API_KEY = \"sk-l\u2026(40 chars)\"\n  26 | \n  27 | \n  28 | @app.route(\"/product\")\n  29 | def product():\n  30 |     pid = request.args.get(\"id\")\n  31 |     conn = sqlite3.connect(DB)\n  32 |     row = conn.execute(\"SELECT * FROM products WHERE id = \" + pid).fetchone()\n  33 |     return str(row)\n  34 | \n  35 | \n  36 | @app.route(\"/search\")\n  37 | def search():\n  38 |     term = request.args.get(\"q\", \"\")\n  39 |     conn = sqlite3.connect(DB)\n  40 |     rows = conn.execute(f\"SELECT * FROM products WHERE name LIKE '%{term}%'\").fetchall()",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-sql-injection",
+   "path": "shop_app.py",
+   "line": 40,
+   "message": "SQL query built with string formatting or concatenation. If any part comes from user input, this is SQL injection. Use parameterised queries.",
+   "raw_severity": "ERROR",
+   "snippet": "    rows = conn.execute(f\"SELECT * FROM products WHERE name LIKE '%{term}%'\").fetchall()",
+   "context": "  32 |     row = conn.execute(\"SELECT * FROM products WHERE id = \" + pid).fetchone()\n  33 |     return str(row)\n  34 | \n  35 | \n  36 | @app.route(\"/search\")\n  37 | def search():\n  38 |     term = request.args.get(\"q\", \"\")\n  39 |     conn = sqlite3.connect(DB)\n  40 |     rows = conn.execute(f\"SELECT * FROM products WHERE name LIKE '%{term}%'\").fetchall()\n  41 |     return f\"<h1>Results for {term}</h1><p>{len(rows)} found</p>\"\n  42 | \n  43 | \n  44 | def top_sellers():\n  45 |     conn = sqlite3.connect(DB)\n  46 |     limit = 10  # fixed internal constant\n  47 |     return conn.execute(\"SELECT * FROM products ORDER BY sold DESC LIMIT %d\" % limit).fetchall()\n  48 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-tainted-xss",
+   "path": "shop_app.py",
+   "line": 41,
+   "message": "User input is returned inside HTML without escaping (cross-site scripting).",
+   "raw_severity": "ERROR",
+   "snippet": "    return f\"<h1>Results for {term}</h1><p>{len(rows)} found</p>\"",
+   "context": "  33 |     return str(row)\n  34 | \n  35 | \n  36 | @app.route(\"/search\")\n  37 | def search():\n  38 |     term = request.args.get(\"q\", \"\")\n  39 |     conn = sqlite3.connect(DB)\n  40 |     rows = conn.execute(f\"SELECT * FROM products WHERE name LIKE '%{term}%'\").fetchall()\n  41 |     return f\"<h1>Results for {term}</h1><p>{len(rows)} found</p>\"\n  42 | \n  43 | \n  44 | def top_sellers():\n  45 |     conn = sqlite3.connect(DB)\n  46 |     limit = 10  # fixed internal constant\n  47 |     return conn.execute(\"SELECT * FROM products ORDER BY sold DESC LIMIT %d\" % limit).fetchall()\n  48 | \n  49 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-sql-injection",
+   "path": "shop_app.py",
+   "line": 47,
+   "message": "SQL query built with string formatting or concatenation. If any part comes from user input, this is SQL injection. Use parameterised queries.",
+   "raw_severity": "ERROR",
+   "snippet": "    return conn.execute(\"SELECT * FROM products ORDER BY sold DESC LIMIT %d\" % limit).fetchall()",
+   "context": "  39 |     conn = sqlite3.connect(DB)\n  40 |     rows = conn.execute(f\"SELECT * FROM products WHERE name LIKE '%{term}%'\").fetchall()\n  41 |     return f\"<h1>Results for {term}</h1><p>{len(rows)} found</p>\"\n  42 | \n  43 | \n  44 | def top_sellers():\n  45 |     conn = sqlite3.connect(DB)\n  46 |     limit = 10  # fixed internal constant\n  47 |     return conn.execute(\"SELECT * FROM products ORDER BY sold DESC LIMIT %d\" % limit).fetchall()\n  48 | \n  49 | \n  50 | @app.route(\"/invoice\")\n  51 | def invoice():\n  52 |     name = request.args.get(\"file\")\n  53 |     return send_file(os.path.join(\"invoices\", name))\n  54 | \n  55 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-tainted-path",
+   "path": "shop_app.py",
+   "line": 53,
+   "message": "A file path comes from the request. An attacker can read or write arbitrary files with ../ (path traversal).",
+   "raw_severity": "ERROR",
+   "snippet": "    return send_file(os.path.join(\"invoices\", name))",
+   "context": "  45 |     conn = sqlite3.connect(DB)\n  46 |     limit = 10  # fixed internal constant\n  47 |     return conn.execute(\"SELECT * FROM products ORDER BY sold DESC LIMIT %d\" % limit).fetchall()\n  48 | \n  49 | \n  50 | @app.route(\"/invoice\")\n  51 | def invoice():\n  52 |     name = request.args.get(\"file\")\n  53 |     return send_file(os.path.join(\"invoices\", name))\n  54 | \n  55 | \n  56 | @app.route(\"/thumbnail\")\n  57 | def thumbnail():\n  58 |     url = request.args.get(\"url\")\n  59 |     return requests.get(url, timeout=5).content\n  60 | \n  61 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-tainted-ssrf",
+   "path": "shop_app.py",
+   "line": 59,
+   "message": "The server makes a request to a URL taken from user input (server-side request forgery). Attackers can reach internal services.",
+   "raw_severity": "ERROR",
+   "snippet": "    return requests.get(url, timeout=5).content",
+   "context": "  51 | def invoice():\n  52 |     name = request.args.get(\"file\")\n  53 |     return send_file(os.path.join(\"invoices\", name))\n  54 | \n  55 | \n  56 | @app.route(\"/thumbnail\")\n  57 | def thumbnail():\n  58 |     url = request.args.get(\"url\")\n  59 |     return requests.get(url, timeout=5).content\n  60 | \n  61 | \n  62 | @app.route(\"/login/next\")\n  63 | def after_login():\n  64 |     return redirect(request.args.get(\"next\", \"/\"))\n  65 | \n  66 | \n  67 | @app.route(\"/cart/import\", methods=[\"POST\"])",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-tainted-redirect",
+   "path": "shop_app.py",
+   "line": 64,
+   "message": "Redirect target taken from user input (open redirect), useful for phishing.",
+   "raw_severity": "WARNING",
+   "snippet": "    return redirect(request.args.get(\"next\", \"/\"))",
+   "context": "  56 | @app.route(\"/thumbnail\")\n  57 | def thumbnail():\n  58 |     url = request.args.get(\"url\")\n  59 |     return requests.get(url, timeout=5).content\n  60 | \n  61 | \n  62 | @app.route(\"/login/next\")\n  63 | def after_login():\n  64 |     return redirect(request.args.get(\"next\", \"/\"))\n  65 | \n  66 | \n  67 | @app.route(\"/cart/import\", methods=[\"POST\"])\n  68 | def import_cart():\n  69 |     cart = yaml.load(request.data, Loader=yaml.Loader)\n  70 |     return str(len(cart))\n  71 | \n  72 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-insecure-deserialization",
+   "path": "shop_app.py",
+   "line": 69,
+   "message": "Deserializing untrusted data with pickle / marshal / unsafe YAML can execute code. Use JSON or yaml.safe_load.",
+   "raw_severity": "ERROR",
+   "snippet": "    cart = yaml.load(request.data, Loader=yaml.Loader)",
+   "context": "  61 | \n  62 | @app.route(\"/login/next\")\n  63 | def after_login():\n  64 |     return redirect(request.args.get(\"next\", \"/\"))\n  65 | \n  66 | \n  67 | @app.route(\"/cart/import\", methods=[\"POST\"])\n  68 | def import_cart():\n  69 |     cart = yaml.load(request.data, Loader=yaml.Loader)\n  70 |     return str(len(cart))\n  71 | \n  72 | \n  73 | @app.route(\"/cart/restore\", methods=[\"POST\"])\n  74 | def restore_cart():\n  75 |     return str(pickle.loads(request.data))\n  76 | \n  77 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-insecure-deserialization",
+   "path": "shop_app.py",
+   "line": 75,
+   "message": "Deserializing untrusted data with pickle / marshal / unsafe YAML can execute code. Use JSON or yaml.safe_load.",
+   "raw_severity": "ERROR",
+   "snippet": "    return str(pickle.loads(request.data))",
+   "context": "  67 | @app.route(\"/cart/import\", methods=[\"POST\"])\n  68 | def import_cart():\n  69 |     cart = yaml.load(request.data, Loader=yaml.Loader)\n  70 |     return str(len(cart))\n  71 | \n  72 | \n  73 | @app.route(\"/cart/restore\", methods=[\"POST\"])\n  74 | def restore_cart():\n  75 |     return str(pickle.loads(request.data))\n  76 | \n  77 | \n  78 | @app.route(\"/report\")\n  79 | def report():\n  80 |     fmt = request.args.get(\"format\", \"pdf\")\n  81 |     subprocess.run(f\"generate-report --format {fmt}\", shell=True)\n  82 |     return \"ok\"\n  83 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-command-injection",
+   "path": "shop_app.py",
+   "line": 81,
+   "message": "Command run through a shell. If the command string contains user input, an attacker can run arbitrary commands. Pass a list of arguments without shell=True.",
+   "raw_severity": "ERROR",
+   "snippet": "    subprocess.run(f\"generate-report --format {fmt}\", shell=True)",
+   "context": "  73 | @app.route(\"/cart/restore\", methods=[\"POST\"])\n  74 | def restore_cart():\n  75 |     return str(pickle.loads(request.data))\n  76 | \n  77 | \n  78 | @app.route(\"/report\")\n  79 | def report():\n  80 |     fmt = request.args.get(\"format\", \"pdf\")\n  81 |     subprocess.run(f\"generate-report --format {fmt}\", shell=True)\n  82 |     return \"ok\"\n  83 | \n  84 | \n  85 | def cleanup_cache():\n  86 |     # fixed command, no user input\n  87 |     subprocess.run(\"rm -rf /tmp/shop-cache\", shell=True)\n  88 | \n  89 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-command-injection",
+   "path": "shop_app.py",
+   "line": 87,
+   "message": "Command run through a shell. If the command string contains user input, an attacker can run arbitrary commands. Pass a list of arguments without shell=True.",
+   "raw_severity": "ERROR",
+   "snippet": "    subprocess.run(\"rm -rf /tmp/shop-cache\", shell=True)",
+   "context": "  79 | def report():\n  80 |     fmt = request.args.get(\"format\", \"pdf\")\n  81 |     subprocess.run(f\"generate-report --format {fmt}\", shell=True)\n  82 |     return \"ok\"\n  83 | \n  84 | \n  85 | def cleanup_cache():\n  86 |     # fixed command, no user input\n  87 |     subprocess.run(\"rm -rf /tmp/shop-cache\", shell=True)\n  88 | \n  89 | \n  90 | @app.route(\"/greeting\")\n  91 | def greeting():\n  92 |     template = \"Hello \" + request.args.get(\"name\", \"guest\")\n  93 |     return render_template_string(template)\n  94 | \n  95 |",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-template-injection",
+   "path": "shop_app.py",
+   "line": 93,
+   "message": "render_template_string with a non-constant template allows server-side template injection (code execution).",
+   "raw_severity": "ERROR",
+   "snippet": "    return render_template_string(template)",
+   "context": "  85 | def cleanup_cache():\n  86 |     # fixed command, no user input\n  87 |     subprocess.run(\"rm -rf /tmp/shop-cache\", shell=True)\n  88 | \n  89 | \n  90 | @app.route(\"/greeting\")\n  91 | def greeting():\n  92 |     template = \"Hello \" + request.args.get(\"name\", \"guest\")\n  93 |     return render_template_string(template)\n  94 | \n  95 | \n  96 | def password_hash(password):\n  97 |     return hashlib.md5(password.encode()).hexdigest()\n  98 | \n  99 | \n 100 | def etag(body):\n 101 |     # only used as an HTTP cache validator, not for security",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-weak-hash",
+   "path": "shop_app.py",
+   "line": 97,
+   "message": "MD5/SHA-1 are broken for security use (passwords, signatures). Use bcrypt/argon2 for passwords and SHA-256+ elsewhere.",
+   "raw_severity": "WARNING",
+   "snippet": "    return hashlib.md5(password.encode()).hexdigest()",
+   "context": "  89 | \n  90 | @app.route(\"/greeting\")\n  91 | def greeting():\n  92 |     template = \"Hello \" + request.args.get(\"name\", \"guest\")\n  93 |     return render_template_string(template)\n  94 | \n  95 | \n  96 | def password_hash(password):\n  97 |     return hashlib.md5(password.encode()).hexdigest()\n  98 | \n  99 | \n 100 | def etag(body):\n 101 |     # only used as an HTTP cache validator, not for security\n 102 |     return hashlib.md5(body).hexdigest()\n 103 | \n 104 | \n 105 | def fetch_exchange_rates():",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-weak-hash",
+   "path": "shop_app.py",
+   "line": 102,
+   "message": "MD5/SHA-1 are broken for security use (passwords, signatures). Use bcrypt/argon2 for passwords and SHA-256+ elsewhere.",
+   "raw_severity": "WARNING",
+   "snippet": "    return hashlib.md5(body).hexdigest()",
+   "context": "  94 | \n  95 | \n  96 | def password_hash(password):\n  97 |     return hashlib.md5(password.encode()).hexdigest()\n  98 | \n  99 | \n 100 | def etag(body):\n 101 |     # only used as an HTTP cache validator, not for security\n 102 |     return hashlib.md5(body).hexdigest()\n 103 | \n 104 | \n 105 | def fetch_exchange_rates():\n 106 |     return requests.get(\"https://rates.example.com/latest\", verify=False, timeout=5).json()\n 107 | \n 108 | \n 109 | if __name__ == \"__main__\":\n 110 |     app.run(host=\"0.0.0.0\", debug=True)",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-tls-verification-disabled",
+   "path": "shop_app.py",
+   "line": 106,
+   "message": "TLS certificate verification is disabled, allowing man-in-the-middle attacks.",
+   "raw_severity": "WARNING",
+   "snippet": "    return requests.get(\"https://rates.example.com/latest\", verify=False, timeout=5).json()",
+   "context": "  98 | \n  99 | \n 100 | def etag(body):\n 101 |     # only used as an HTTP cache validator, not for security\n 102 |     return hashlib.md5(body).hexdigest()\n 103 | \n 104 | \n 105 | def fetch_exchange_rates():\n 106 |     return requests.get(\"https://rates.example.com/latest\", verify=False, timeout=5).json()\n 107 | \n 108 | \n 109 | if __name__ == \"__main__\":\n 110 |     app.run(host=\"0.0.0.0\", debug=True)",
+   "kind": "finding"
+  },
+  {
+   "tool": "semgrep",
+   "rule_id": "audit_agent.rules.py-flask-debug",
+   "path": "shop_app.py",
+   "line": 110,
+   "message": "Flask debug mode exposes an interactive debugger that allows code execution. Never enable it in production.",
+   "raw_severity": "WARNING",
+   "snippet": "    app.run(host=\"0.0.0.0\", debug=True)",
+   "context": " 102 |     return hashlib.md5(body).hexdigest()\n 103 | \n 104 | \n 105 | def fetch_exchange_rates():\n 106 |     return requests.get(\"https://rates.example.com/latest\", verify=False, timeout=5).json()\n 107 | \n 108 | \n 109 | if __name__ == \"__main__\":\n 110 |     app.run(host=\"0.0.0.0\", debug=True)",
+   "kind": "finding"
+  },
+  {
+   "tool": "secret",
+   "rule_id": "gitleaks.generic-api-key",
+   "path": "shop_app.py",
+   "line": 25,
+   "message": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+   "raw_severity": "ERROR",
+   "snippet": "PAYMENT_API_KEY = \"sk-l\u2026(40 chars)\"",
+   "context": "  17 | import subprocess\n  18 | \n  19 | import requests\n  20 | import yaml\n  21 | from flask import Flask, redirect, render_template_string, request, send_file\n  22 | \n  23 | app = Flask(__name__)\n  24 | DB = \"shop.db\"\n  25 | PAYMENT_API_KEY = \"sk-l\u2026(40 chars)\"\n  26 | \n  27 | \n  28 | @app.route(\"/product\")\n  29 | def product():\n  30 |     pid = request.args.get(\"id\")\n  31 |     conn = sqlite3.connect(DB)\n  32 |     row = conn.execute(\"SELECT * FROM products WHERE id = \" + pid).fetchone()\n  33 |     return str(row)",
+   "kind": "finding"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2018-1000656",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "flask==0.12 (PyPI) has a known vulnerability (CVE-2018-1000656).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "flask",
+   "version": "0.12",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2018-1000656"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2019-1010083",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "flask==0.12 (PyPI) has a known vulnerability (CVE-2019-1010083).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "flask",
+   "version": "0.12",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2019-1010083"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2023-30861",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "flask==0.12 (PyPI) has a known vulnerability (CVE-2023-30861).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "flask",
+   "version": "0.12",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2023-30861"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2026-27205",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "flask==0.12 (PyPI) has a known vulnerability (CVE-2026-27205).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "flask",
+   "version": "0.12",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2026-27205"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2019-20477",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "pyyaml==5.1 (PyPI) has a known vulnerability (CVE-2019-20477).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "pyyaml",
+   "version": "5.1",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2019-20477"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2020-1747",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "pyyaml==5.1 (PyPI) has a known vulnerability (CVE-2020-1747).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "pyyaml",
+   "version": "5.1",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2020-1747"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2020-14343",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "pyyaml==5.1 (PyPI) has a known vulnerability (CVE-2020-14343).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "pyyaml",
+   "version": "5.1",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2020-14343"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2018-18074",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "requests==2.6.0 (PyPI) has a known vulnerability (CVE-2018-18074).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "requests",
+   "version": "2.6.0",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2018-18074"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2023-32681",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "requests==2.6.0 (PyPI) has a known vulnerability (CVE-2023-32681).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "requests",
+   "version": "2.6.0",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2023-32681"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2024-47081",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "requests==2.6.0 (PyPI) has a known vulnerability (CVE-2024-47081).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "requests",
+   "version": "2.6.0",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2024-47081"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2024-35195",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "requests==2.6.0 (PyPI) has a known vulnerability (CVE-2024-35195).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "requests",
+   "version": "2.6.0",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2024-35195"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  },
+  {
+   "tool": "dependency",
+   "rule_id": "CVE-2026-25645",
+   "path": "requirements.txt",
+   "line": 0,
+   "message": "requests==2.6.0 (PyPI) has a known vulnerability (CVE-2026-25645).",
+   "raw_severity": "UNKNOWN",
+   "snippet": "",
+   "context": "",
+   "package": "requests",
+   "version": "2.6.0",
+   "ecosystem": "PyPI",
+   "vuln_ids": [
+    "CVE-2026-25645"
+   ],
+   "cvss_score": null,
+   "fixed_versions": [],
+   "called": null,
+   "kind": "dependency"
+  }
+ ]
+}
